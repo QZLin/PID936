@@ -10,9 +10,6 @@ typedef struct
 {
     uint8_t rxBuffer[UART_RX_BUFFER_SIZE];
     volatile uint16_t rxIndex;
-    uint8_t cmdBuffer[UART_CMD_BUFFER_SIZE];
-    uint16_t cmdLength;
-    int32_t storedValue;
     volatile uint8_t discardUntilEol;
     volatile uint8_t rxOverflow;
 } UART_Manager_t;

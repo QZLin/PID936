@@ -40,11 +40,11 @@ u16 ADCToTemp(const u16 adcVal)
 {
     if (adcVal == VAL_MAX)
         return UINT16_MAX;
-    return adcVal / 4096 * 500;
+    return (uint16_t)((uint32_t)adcVal * 500U / 4096U);
 }
 
 /* led_high_ticks_pdms */
-const TickType_t led_high_ticks_pdms[100] = {
+const uint16_t led_high_ticks_pdms[100] = {
     pdMS_TO_TICKS(400), pdMS_TO_TICKS(405), pdMS_TO_TICKS(409), pdMS_TO_TICKS(413), pdMS_TO_TICKS(417),
     pdMS_TO_TICKS(421), pdMS_TO_TICKS(424), pdMS_TO_TICKS(427), pdMS_TO_TICKS(430), pdMS_TO_TICKS(433),
     pdMS_TO_TICKS(435), pdMS_TO_TICKS(437), pdMS_TO_TICKS(439), pdMS_TO_TICKS(441), pdMS_TO_TICKS(442),
@@ -68,7 +68,7 @@ const TickType_t led_high_ticks_pdms[100] = {
 };
 
 /* led_low_ticks_pdms */
-const TickType_t led_low_ticks_pdms[100] = {
+const uint16_t led_low_ticks_pdms[100] = {
     pdMS_TO_TICKS(1600), pdMS_TO_TICKS(1559), pdMS_TO_TICKS(1520), pdMS_TO_TICKS(1481), pdMS_TO_TICKS(1443),
     pdMS_TO_TICKS(1406), pdMS_TO_TICKS(1370), pdMS_TO_TICKS(1335), pdMS_TO_TICKS(1300), pdMS_TO_TICKS(1266),
     pdMS_TO_TICKS(1234), pdMS_TO_TICKS(1202), pdMS_TO_TICKS(1171), pdMS_TO_TICKS(1140), pdMS_TO_TICKS(1110),

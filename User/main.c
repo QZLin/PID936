@@ -255,21 +255,25 @@ _Noreturn void taskX0Counter(void* pvParameters) {
 
 /// @brief
 _Noreturn void taskControl(void* pvParameters) {
+    TickType_t lastWakeTime = xTaskGetTickCount();
     for(;;) {
+        const u16 currentValue = thVal;
+        const u16 targetValue = dstVal;
         if(!flag.power) {
             flag.heating = false;
-            vTaskDelay(pdMS_TO_TICKS(1));
+            vTaskDelayUntil(&lastWakeTime, pdMS_TO_TICKS(1));
             continue;
         }
-        if(thVal == VAL_MAX) {
+        if(currentValue == VAL_MAX) {
             flag.power = false;
             flag.heating = false;
             flag.requireRST = true;
             SetLED(LED_WARN);
             printf("TH Offline!\r\n");
+            vTaskDelayUntil(&lastWakeTime, pdMS_TO_TICKS(1));
+            continue;
         }
-        // state.curTemp = ADCToTemp(thVal);
-        const u8 period = PIDUpdate(&pid, thVal, dstVal);
+        const u8 period = PIDUpdate(&pid, currentValue, targetValue);
         if(period != 0) {
             flag.heating = true;
             triggerPeriod = period;
@@ -277,7 +281,7 @@ _Noreturn void taskControl(void* pvParameters) {
         else {
             flag.heating = false;
         }
-        vTaskDelay(pdMS_TO_TICKS(1));
+        vTaskDelayUntil(&lastWakeTime, pdMS_TO_TICKS(1));
     }
 }
 
@@ -471,7 +475,7 @@ static void handleKey(const u8 v) {
         }
     }
     else if(MASK(BTN_ADD)) {
-        if(dstVal < VAL_MAX) {
+        if(dstVal <= VAL_MAX - VAL_STEP) {
             dstVal += VAL_STEP;
             printf("T+:Val=%u\r\n", dstVal);
         }
@@ -532,19 +536,16 @@ _Noreturn void taskHC165In(void* pvParameters) {
 
 /// @brief Read TH ADC val
 _Noreturn void taskReadTH(void* pvParameters) {
-    u16 lastVal = UINT16_MAX;
-    for(;;) {
-        ADC_RegularChannelConfig(ADC_TEMP, ADC_CH_TEMP, 1, ADC_SampleTime_11Cycles);
-        ADC_SoftwareStartConvCmd(ADC_TEMP, ENABLE);
+    TickType_t lastWakeTime = xTaskGetTickCount();
+    ADC_RegularChannelConfig(ADC_TEMP, ADC_CH_TEMP, 1, ADC_SampleTime_11Cycles);
+    ADC_SoftwareStartConvCmd(ADC_TEMP, ENABLE);
 
+    for(;;) {
         while(!ADC_GetFlagStatus(ADC_TEMP, ADC_FLAG_EOC)) {
             vTaskDelay(TICK_SENSOR);
         }
         thVal = ADC_GetConversionValue(ADC_TEMP);
-        if(lastVal != thVal) {
-            lastVal = thVal;
-        }
-        vTaskDelay(TICK_SENSOR);
+        vTaskDelayUntil(&lastWakeTime, TICK_SENSOR);
     }
 }
 

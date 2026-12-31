@@ -62,7 +62,6 @@ void UART_ReceiveInit(void) {
 
     // Clear buffer
     uartManager.rxIndex = 0;
-    uartManager.cmdLength = 0;
     uartManager.discardUntilEol = 0;
     uartManager.rxOverflow = 0;
 }
