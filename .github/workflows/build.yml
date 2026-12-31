@@ -1,0 +1,72 @@
+name: Build firmware
+
+on:
+  push:
+    branches:
+      - "**"
+  pull_request:
+    branches:
+      - "**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Check CMake
+        run: cmake --version
+
+      - name: Install WCH RISC-V toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          archive="$RUNNER_TEMP/wch-toolchain.tar.xz"
+          curl --fail --location --retry 3 \
+            --output "$archive" \
+            "https://media.githubusercontent.com/media/akkako/riscv-wch-elf-gcc/7ba606e10cf929e4bb710cdcb8eb2c11cf36fa40/MRS_Toolchain_Linux_X64_V240.tar.xz"
+          echo "6f8bfaca8187291a479105a9bcddbbbc785c5afcc47186dc5fbcb5bf1c1084fb  $archive" \
+            | sha256sum --check
+
+          toolchain_dir="$RUNNER_TEMP/wch-toolchain"
+          mkdir -p "$toolchain_dir"
+          tar -xJf "$archive" -C "$toolchain_dir"
+          toolchain_bin="$(dirname "$(find "$toolchain_dir" -type f -name riscv32-wch-elf-gcc -print -quit)")"
+          if [[ "$toolchain_bin" == "." ]]; then
+            echo "WCH GCC was not found in the toolchain archive." >&2
+            exit 1
+          fi
+
+          compatibility_bin="$RUNNER_TEMP/wch-toolchain-compat"
+          mkdir -p "$compatibility_bin"
+          for tool in gcc objcopy objdump size; do
+            ln -s "$toolchain_bin/riscv32-wch-elf-$tool" \
+              "$compatibility_bin/riscv-wch-elf-$tool"
+          done
+          echo "$toolchain_bin" >> "$GITHUB_PATH"
+          echo "$compatibility_bin" >> "$GITHUB_PATH"
+          "$toolchain_bin/riscv32-wch-elf-gcc" --version | head -n 1
+
+      - name: Configure
+        run: cmake -S . -B build
+
+      - name: Build firmware
+        run: cmake --build build --parallel 2
+
+      - name: Upload firmware artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: CH32xPID936-firmware
+          path: |
+            build/CH32xPID936.elf
+            build/CH32xPID936.hex
+            build/CH32xPID936.lst
+            build/CH32xPID936.siz
+            build/CH32xPID936.map

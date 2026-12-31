@@ -9,11 +9,20 @@ https://oshwhub.com/fc22b3a259/pid936
 
 ## Build
 
-- Download ide+toolchain from https://www.mounriver.com/download
+- Install CMake and the WCH-modified RISC-V GCC toolchain (MounRiver Studio includes it):
 
-or
+  https://www.mounriver.com/download
 
-- Prepare GCC cmake and "RISC-V Embedded GCC12"
+  The compiler must support the WCH `xw` extension used by this project.
+
+- Configure and build:
+
+  ```sh
+  cmake -S . -B build
+  cmake --build build --parallel 2
+  ```
+
+GitHub Actions runs this build for pushes and pull requests and uploads the firmware artifacts.
 
 ## Flash
 
