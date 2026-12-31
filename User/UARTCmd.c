@@ -63,6 +63,8 @@ void UART_ReceiveInit(void) {
     // Clear buffer
     uartManager.rxIndex = 0;
     uartManager.cmdLength = 0;
+    uartManager.discardUntilEol = 0;
+    uartManager.rxOverflow = 0;
 }
 
 /**
@@ -78,6 +80,10 @@ static void ParseCommand(const uint8_t* buffer, const uint16_t length) {
     int argc = 0;
 
     // Copy to local buffer
+    if(length >= sizeof(cmd)) {
+        UART_SendString("\r\nErr: command too long\r\n");
+        return;
+    }
     memcpy(cmd, buffer, length);
     cmd[length] = '\0';
 
@@ -136,6 +142,10 @@ static void ParseCommand(const uint8_t* buffer, const uint16_t length) {
     }
     // Command: get-value
     else if(strcmp(argv[0], "get") == 0) {
+        if(argc != 2) {
+            printf("Err: get <key>\r\n");
+            return;
+        }
         const char* key = argv[1];
         if(strcmp(key, "th") == 0) {
             printf("th:%u\r\n", thVal);
@@ -168,6 +178,11 @@ static void ParseCommand(const uint8_t* buffer, const uint16_t length) {
  * @return  none
  */
 void UART_ProcessReceived(void) {
+    if(uartManager.rxOverflow && !uartManager.discardUntilEol) {
+        uartManager.rxOverflow = 0;
+        UART_SendString("\r\nBuffer overflow!\r\n>>> ");
+    }
+
     // Check if we have a complete command (line ending with \r or \n)
     if(uartManager.rxIndex > 0) {
         const uint8_t lastChar = uartManager.rxBuffer[uartManager.rxIndex - 1];
@@ -180,9 +195,14 @@ void UART_ProcessReceived(void) {
             }
 
             if(cmdEnd > 0) {
-                UART_SendString("\r\n"); // Echo the input
-                ParseCommand(uartManager.rxBuffer, cmdEnd); // Parse and execute command
-                UART_SendString(">>> "); // Prompt
+                if(cmdEnd >= UART_CMD_BUFFER_SIZE) {
+                    UART_SendString("Err: command too long\r\n");
+                }
+                else {
+                    UART_SendString("\r\n"); // Echo the input
+                    ParseCommand(uartManager.rxBuffer, cmdEnd); // Parse and execute command
+                }
+                UART_SendString(">>> ");
             }
             uartManager.rxIndex = 0; // Clear buffer
         }
@@ -196,14 +216,20 @@ void UART_ProcessReceived(void) {
  * @return  none
  */
 void UART_ReceiveHandler(const uint8_t byte) {
+    if(uartManager.discardUntilEol) {
+        if(byte == '\r' || byte == '\n')
+            uartManager.discardUntilEol = 0;
+        return;
+    }
+
     if(uartManager.rxIndex < UART_RX_BUFFER_SIZE) {
         uartManager.rxBuffer[uartManager.rxIndex++] = byte;
         // Echo the character
         // UART_SendByte(byte);
     }
     else {
-        // Buffer overflow, reset
         uartManager.rxIndex = 0;
-        UART_SendString("\r\nBuffer overflow!\r\n>>> ");
+        uartManager.rxOverflow = 1;
+        uartManager.discardUntilEol = (byte != '\r' && byte != '\n');
     }
 }
